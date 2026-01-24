@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { 
   Container, 
   Paper, 
@@ -8,6 +9,8 @@ import {
   CardContent,
   LinearProgress 
 } from '@mui/material';
+import { useNotifications } from '../contexts/NotificationContext';
+import NotificationPermissionDialog from '../components/NotificationPermissionDialog';
 import { 
   PlayArrow as PlayIcon,
   Psychology as BrainIcon,
@@ -15,6 +18,19 @@ import {
 } from '@mui/icons-material';
 
 const Dashboard = () => {
+  const { requestPermission, isPermissionGranted } = useNotifications();
+  const [showPermissionDialog, setShowPermissionDialog] = useState(false);
+  
+  useEffect(() => {
+    // Show permission dialog after 2 seconds if not granted
+    if (!isPermissionGranted) {
+      const timer = setTimeout(() => {
+        setShowPermissionDialog(true);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [isPermissionGranted]);
+
   // Mock data - in real app this would come from API
   const recentSessions = [
     { id: 1, identity: 'Deep Work', duration: 45, completed: true },
@@ -188,6 +204,13 @@ const Dashboard = () => {
           </Box>
         </Box>
       </Box>
+
+      {/* Notification Permission Dialog */}
+      <NotificationPermissionDialog
+        open={showPermissionDialog}
+        onClose={() => setShowPermissionDialog(false)}
+        onRequestPermission={requestPermission}
+      />
     </Container>
   );
 };

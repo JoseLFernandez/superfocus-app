@@ -4,6 +4,7 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { CssBaseline, Box } from '@mui/material';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { NotificationProvider } from './contexts/NotificationContext';
 
 import Navbar from './components/Navbar';
 import Dashboard from './pages/Dashboard';
@@ -47,7 +48,8 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider theme={theme}>
         <LocalizationProvider dateAdapter={AdapterDayjs}>
-          <CssBaseline />
+          <NotificationProvider>
+            <CssBaseline />
           <Router>
             <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
               <Navbar />
@@ -62,6 +64,7 @@ function App() {
               </Box>
             </Box>
           </Router>
+          </NotificationProvider>
         </LocalizationProvider>
       </ThemeProvider>
     </QueryClientProvider>

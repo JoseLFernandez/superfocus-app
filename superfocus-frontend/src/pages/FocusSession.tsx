@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { useNotifications } from '../contexts/NotificationContext';
+import NotificationService from '../services/NotificationService';
 import { 
   Container, 
   Paper, 
@@ -32,6 +34,7 @@ interface FocusSession {
 }
 
 const FocusSession = () => {
+  const { sendNotification, requestPermission, isPermissionGranted } = useNotifications();
   const [isActive, setIsActive] = useState(false);
   const [timeLeft, setTimeLeft] = useState(25 * 60); // 25 minutes in seconds
   const [totalTime, setTotalTime] = useState(25 * 60);
@@ -41,24 +44,53 @@ const FocusSession = () => {
     timerType: 'pomodoro',
     identity: 'Deep Work'
   });
+  const [lastBreakReminder, setLastBreakReminder] = useState<number>(0);
+  const [motivationalTimer, setMotivationalTimer] = useState<number>(0);
 
   useEffect(() => {
     let interval: number | null = null;
 
     if (isActive && timeLeft > 0) {
       interval = setInterval(() => {
-        setTimeLeft((prevTime) => prevTime - 1);
+        setTimeLeft((prevTime) => {
+          const newTime = prevTime - 1;
+          
+          // Check for break reminder (every 25 minutes during long sessions)
+          const elapsedMinutes = Math.floor((totalTime - newTime) / 60);
+          if (elapsedMinutes > 0 && elapsedMinutes % 25 === 0 && elapsedMinutes !== lastBreakReminder) {
+            setLastBreakReminder(elapsedMinutes);
+            sendNotification('break_reminder', {
+              message: `You've been focusing for ${elapsedMinutes} minutes. Consider a short break!`
+            });
+          }
+
+          // Send motivational messages every 15 minutes
+          if (elapsedMinutes > 0 && elapsedMinutes % 15 === 0 && elapsedMinutes !== motivationalTimer) {
+            setMotivationalTimer(elapsedMinutes);
+            const messages = NotificationService.getMotivationalMessages();
+            const randomMessage = messages[Math.floor(Math.random() * messages.length)];
+            sendNotification('motivational', {
+              title: '💪 You\'re doing great!',
+              message: randomMessage
+            });
+          }
+
+          return newTime;
+        });
       }, 1000);
     } else if (timeLeft === 0) {
       setIsActive(false);
-      // Handle session completion
-      alert('🎉 Focus session completed! Great work!');
+      // Send session completion notification
+      sendNotification('session_complete', {
+        title: '🎉 Session Complete!',
+        message: `Congratulations! You completed your ${sessionSettings.timerType} session.`
+      });
     }
 
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isActive, timeLeft]);
+  }, [isActive, timeLeft, totalTime, lastBreakReminder, motivationalTimer, sendNotification, sessionSettings.timerType]);
 
   const formatTime = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
@@ -70,8 +102,21 @@ const FocusSession = () => {
     return ((totalTime - timeLeft) / totalTime) * 100;
   };
 
-  const handleStart = () => {
+  const handleStart = async () => {
+    if (!isPermissionGranted) {
+      await requestPermission();
+    }
+    
     setIsActive(true);
+    setLastBreakReminder(0);
+    setMotivationalTimer(0);
+    
+    // Send session start notification
+    sendNotification('session_start', {
+      title: '🚀 Focus Session Started',
+      message: `Starting ${sessionSettings.timerType} session. Stay focused!`,
+      icon: '🧠'
+    });
   };
 
   const handlePause = () => {
@@ -84,9 +129,11 @@ const FocusSession = () => {
   };
 
   const handleSettingsChange = () => {
-    const newTime = sessionSettings.duration * 60;
+    const newTime = sessionSettings.timerType === 'unlimited' ? 24 * 60 * 60 : sessionSettings.duration * 60;
     setTimeLeft(newTime);
     setTotalTime(newTime);
+    setLastBreakReminder(0);
+    setMotivationalTimer(0);
     setShowSettings(false);
   };
 
